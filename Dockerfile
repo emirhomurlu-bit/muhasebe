@@ -3,6 +3,5 @@ RUN apt-get update && apt-get install -y --no-install-recommends tzdata && rm -r
 ENV TZ=Europe/Istanbul PANEL_DATA=/data PORT=8080
 WORKDIR /app
 COPY . .
-VOLUME /data
 EXPOSE 8080
 CMD ["python", "server.py"]
