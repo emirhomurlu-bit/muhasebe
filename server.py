@@ -272,6 +272,7 @@ class H(BaseHTTPRequestHandler):
                 return self.out(400, {
                     "error": "Geri yukleme tamamlanamadi"
                 })
+            if p == "/api/logout" and m == "POST":
             with L: auth.execute("DELETE FROM ses WHERE tok=?", (self.token(),))
             return self.out(200, {})
         if m == "DELETE" and self.u["role"] == "staff": return self.out(403, {"error": "yetki"})
