@@ -3,11 +3,31 @@
 import os, json, time, re, math, sqlite3, hashlib, hmac, secrets, calendar, threading, mimetypes
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+
+def money(value):
+    """Finansal tutarı iki ondalık basamağa güvenli yuvarlar."""
+    try:
+        amount = Decimal(str(value))
+
+        if not amount.is_finite() or amount <= 0:
+            raise ValueError("Geçersiz tutar")
+
+        return float(
+            amount.quantize(
+                Decimal("0.01"),
+                rounding=ROUND_HALF_UP
+            )
+        )
+
+    except (InvalidOperation, TypeError):
+        raise ValueError("Geçersiz finansal değer")
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.environ.get("PANEL_DATA", os.path.join(BASE, "data"))
 PORT = int(os.environ.get("PORT", "8080"))
-TRUST_PROXY = os.environ.get("TRUST_PROXY", "1") == "1"  # Railway proxy arkasinda 1; dogrudan internete aciksa 0
+# Yalnızca gerçekten güvenilir bir proxy kullanılıyorsa 1 yap.
+TRUST_PROXY = os.environ.get("TRUST_PROXY", "0") == "1" # Railway proxy arkasinda 1; dogrudan internete aciksa 0
 os.makedirs(DATA, exist_ok=True)
 mimetypes.add_type("application/manifest+json", ".webmanifest")
 db = sqlite3.connect(os.path.join(DATA, "panel.db"), check_same_thread=False, isolation_level=None)
