@@ -157,7 +157,7 @@ localStorage.removeItem(pendingKey);
 }
 }catch(e){}
 }
-const save=()=>{dirty=true;push()};persistPending();push()};
+const save=()=>{dirty=true;persistPending();push()};
 const sum=(a,f)=>a.reduce((s,r)=>s+f(r),0),tot=r=>r.a*(1+r.k/100);
 const sm=(m,n)=>{const[y,o]=m.split("-").map(Number),d=new Date(y,o-1+n,1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")};
 const inM=m=>R.filter(r=>r.d.startsWith(m));
