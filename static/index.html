@@ -281,6 +281,8 @@ $("#lf").onsubmit=async e=>{
             :"Şifre yanlış veya sunucuya ulaşılamıyor.";
     }
 };
+    
+$("#lo").onclick=async()=>{
     try{await api("POST","/api/logout")}catch(e){}
     TK="";
     R=[];
