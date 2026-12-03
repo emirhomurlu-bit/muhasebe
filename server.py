@@ -95,7 +95,6 @@ class H(BaseHTTPRequestHandler):
     def out(self, code, obj=None, raw=None, ct="application/json; charset=utf-8", cookie=None):
         b = raw if raw is not None else json.dumps(obj, ensure_ascii=False).encode()
         self.send_response(code)
-
         for k, v in (
             ("Content-Type", ct),
             ("Content-Length", str(len(b))),
@@ -103,16 +102,14 @@ class H(BaseHTTPRequestHandler):
             ("Cache-Control", "no-store" if raw is None else "no-cache")
         ):
             self.send_header(k, v)
-
         if cookie:
             self.send_header("Set-Cookie", cookie)
-
         self.end_headers()
         self.wfile.write(b)
 
     def body(self):
         n = int(self.headers.get("Content-Length") or 0)
-        if n > 8_000_000 or n < 0:
+        if n > 8_000_000:
             raise ValueError
         return json.loads(self.rfile.read(n) or b"{}")
 
