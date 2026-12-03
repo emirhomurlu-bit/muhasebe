@@ -88,82 +88,129 @@ def ensure():
 
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    def log_message(self, *a): pass
-    
-def out(self, code, obj=None, raw=None, ct="application/json; charset=utf-8", cookie=None):
-    b = raw if raw is not None else json.dumps(obj, ensure_ascii=False).encode()
-    self.send_response(code)
-    for k, v in (
-        ("Content-Type", ct),
-        ("Content-Length", str(len(b))),
-        ("X-Content-Type-Options", "nosniff"),
-        ("Cache-Control", "no-store" if raw is None else "no-cache")
-    ):
-        self.send_header(k, v)
 
-    if cookie:
-        self.send_header("Set-Cookie", cookie)
+    def log_message(self, *a):
+        pass
 
-    self.end_headers()
-    self.wfile.write(b)
+    def out(self, code, obj=None, raw=None, ct="application/json; charset=utf-8", cookie=None):
+        b = raw if raw is not None else json.dumps(obj, ensure_ascii=False).encode()
+        self.send_response(code)
+
+        for k, v in (
+            ("Content-Type", ct),
+            ("Content-Length", str(len(b))),
+            ("X-Content-Type-Options", "nosniff"),
+            ("Cache-Control", "no-store" if raw is None else "no-cache")
+        ):
+            self.send_header(k, v)
+
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
+
+        self.end_headers()
+        self.wfile.write(b)
 
     def body(self):
         n = int(self.headers.get("Content-Length") or 0)
-        if n > 8_000_000: raise ValueError
+        if n > 8_000_000 or n < 0:
+            raise ValueError
         return json.loads(self.rfile.read(n) or b"{}")
-    
-def token(self):
-    cookie = SimpleCookie()
-    cookie.load(self.headers.get("Cookie", ""))
-    item = cookie.get("muh_tk")
-    return item.value if item else ""
+
+    def token(self):
+        cookie = SimpleCookie()
+        cookie.load(self.headers.get("Cookie", ""))
+        item = cookie.get("muh_tk")
+        return item.value if item else ""
 
     def cip(self):
-        """Railway gibi proxy arkasinda gercek istemci IP'si: X-Forwarded-For'un son kaydi (guvenilir proxy ekler)."""
         if TRUST_PROXY:
             xff = (self.headers.get("X-Forwarded-For") or "").split(",")[-1].strip()
-            if xff: return xff
+            if xff:
+                return xff
         return self.client_address[0]
+
     def authed(self):
-        with L: return bool(db.execute("SELECT 1 FROM sess WHERE tok=? AND exp>?", (self.token(), time.time())).fetchone())
+        with L:
+            return bool(db.execute(
+                "SELECT 1 FROM sess WHERE tok=? AND exp>?",
+                (self.token(), time.time())
+            ).fetchone())
+
     def handle_any(self, m):
         p = urlparse(self.path).path
         try:
-            if p.startswith("/api/"): return self.api(m, p)
-            if m == "GET": return self.static(p)
+            if p.startswith("/api/"):
+                return self.api(m, p)
+            if m == "GET":
+                return self.static(p)
             self.out(405, {"error": "method"})
-        except (ValueError, KeyError, TypeError): self.out(400, {"error": "bad request"})
-        except Exception: self.out(500, {"error": "server"})
-    def do_GET(self): self.handle_any("GET")
-    def do_POST(self): self.handle_any("POST")
-    def do_DELETE(self): self.handle_any("DELETE")
+        except (ValueError, KeyError, TypeError):
+            self.out(400, {"error": "bad request"})
+        except Exception:
+            self.out(500, {"error": "server"})
+
+    def do_GET(self):
+        self.handle_any("GET")
+
+    def do_POST(self):
+        self.handle_any("POST")
+
+    def do_DELETE(self):
+        self.handle_any("DELETE")
+
     def api(self, m, p):
         if p == "/api/login" and m == "POST":
-            ip = self.cip(); now = time.time()
-            with L: F = [t for t in fails.get(ip, []) if now - t < 600]
-            if len(F) >= 8: return self.out(429, {"error": "limit"})
+            ip = self.cip()
+            now = time.time()
+
+            with L:
+                F = [t for t in fails.get(ip, []) if now - t < 600]
+
+            if len(F) >= 8:
+                return self.out(429, {"error": "limit"})
+
             pw = str(self.body().get("password", ""))
-            with L: salt, h = kv("pw").split(":")
+
+            with L:
+                salt, h = kv("pw").split(":")
+
             if hmac.compare_digest(hp(pw, bytes.fromhex(salt)), h):
                 tok = secrets.token_urlsafe(32)
+
                 with L:
-                    db.execute("INSERT INTO sess VALUES(?,?)", (tok, int(now) + 30 * 86400))
+                    db.execute(
+                        "INSERT INTO sess VALUES(?,?)",
+                        (tok, int(now) + 30 * 86400)
+                    )
                     db.execute("DELETE FROM sess WHERE exp<?", (now,))
-                with L: fails.pop(ip, None)
+                    fails.pop(ip, None)
+
                 return self.out(
-    200,
-    {"ok": True},
-    cookie="muh_tk=%s; Max-Age=2592000; Path=/; HttpOnly; Secure; SameSite=Lax" % tok
-)
+                    200,
+                    {"ok": True},
+                    cookie="muh_tk=%s; Max-Age=2592000; Path=/; HttpOnly; Secure; SameSite=Lax" % tok
+                )
+
             with L:
                 fails[ip] = F + [now]
-                for k in [k for k, v in fails.items() if not v or now - v[-1] >= 600]: fails.pop(k, None)
-            time.sleep(1); return self.out(401, {"error": "pw"})
-        if not self.authed(): return self.out(401, {"error": "auth"})
+                for k in [
+                    k for k, v in fails.items()
+                    if not v or now - v[-1] >= 600
+                ]:
+                    fails.pop(k, None)
+
+            time.sleep(1)
+            return self.out(401, {"error": "pw"})
+
+        if not self.authed():
+            return self.out(401, {"error": "auth"})
 
         if p == "/api/logout" and m == "POST":
             with L:
-                db.execute("DELETE FROM sess WHERE tok=?", (self.token(),))
+                db.execute(
+                    "DELETE FROM sess WHERE tok=?",
+                    (self.token(),)
+                )
 
             return self.out(
                 200,
@@ -178,10 +225,19 @@ def token(self):
         if p == "/api/state" and m == "GET":
             ensure()
             with L:
-                R = [json.loads(r[0]) for r in db.execute("SELECT js FROM rec")]
-                U = [dict(json.loads(r[1]), id=r[0]) for r in db.execute("SELECT id, js FROM rule")]
-                return self.out(200, {"rev": rev(), "records": R, "rules": U})
-        
+                R = [
+                    json.loads(r[0])
+                    for r in db.execute("SELECT js FROM rec")
+                ]
+                U = [
+                    dict(json.loads(r[1]), id=r[0])
+                    for r in db.execute("SELECT id, js FROM rule")
+                ]
+                return self.out(
+                    200,
+                    {"rev": rev(), "records": R, "rules": U}
+                )
+
         if p == "/api/sync" and m == "POST":
             b = self.body()
             up = [clean(r) for r in b.get("upsert", [])]
@@ -216,27 +272,66 @@ def token(self):
                 return self.out(200, {"rev": bump()})
 
         if p == "/api/rules" and m == "POST":
-            b = self.body(); a = float(b["a"]); day = int(b["day"]); k = float(b.get("k", 0)); fr = str(b["from"])
-            if not (a > 0 and 1 <= day <= 31 and re.match(r"^\d{4}-(0[1-9]|1[0-2])$", fr) and b["t"] in ("g", "e")): raise ValueError
-            r = {"t": b["t"], "n": str(b.get("n", ""))[:200], "p": "", "c": str(b["c"])[:60], "a": round(a, 2),
-                 "k": k if 0 <= k <= 100 else 0, "day": day, "from": fr}
-            with L: db.execute("INSERT INTO rule VALUES(?,?)", (secrets.token_hex(4), json.dumps(r, ensure_ascii=False)))
+            b = self.body()
+            a = float(b["a"])
+            day = int(b["day"])
+            k = float(b.get("k", 0))
+            fr = str(b["from"])
+
+            if not (
+                a > 0
+                and math.isfinite(a)
+                and 1 <= day <= 31
+                and re.match(r"^\d{4}-(0[1-9]|1[0-2])$", fr)
+                and b["t"] in ("g", "e")
+            ):
+                raise ValueError
+
+            r = {
+                "t": b["t"],
+                "n": str(b.get("n", ""))[:200],
+                "p": "",
+                "c": str(b["c"])[:60],
+                "a": round(a, 2),
+                "k": k if math.isfinite(k) and 0 <= k <= 100 else 0,
+                "day": day,
+                "from": fr
+            }
+
+            with L:
+                db.execute(
+                    "INSERT INTO rule VALUES(?,?)",
+                    (secrets.token_hex(4), json.dumps(r, ensure_ascii=False))
+                )
+
             ensure()
-            with L: return self.out(200, {"rev": bump()})
+
+            with L:
+                return self.out(200, {"rev": bump()})
+
         if p.startswith("/api/rules/") and m == "DELETE":
             with L:
                 db.execute("DELETE FROM rule WHERE id=?", (p[11:],))
                 return self.out(200, {"rev": bump()})
-        self.out(404, {"error": "yok"})
+
+        return self.out(404, {"error": "yok"})
+
     def static(self, p):
-        root= os.path.realpath(os.path.join(BASE, "static"))
-        f = os.path.realpath(os.path.join(root, "index.html" if p == "/" else p.lstrip("/")))
-        if not f.startswith(root + os.sep) or not os.path.isfile(f): return self.out(404, {"error": "yok"})
+        root = os.path.realpath(os.path.join(BASE, "static"))
+        f = os.path.realpath(
+            os.path.join(root, "index.html" if p == "/" else p.lstrip("/"))
+        )
+
+        if not f.startswith(root + os.sep) or not os.path.isfile(f):
+            return self.out(404, {"error": "yok"})
+
         ct = mimetypes.guess_type(f)[0] or "application/octet-stream"
-        if ct.startswith("text/") or ct.endswith("json"): ct += "; charset=utf-8"
+
+        if ct.startswith("text/") or ct.endswith("json"):
+            ct += "; charset=utf-8"
+
         self.out(200, raw=open(f, "rb").read(), ct=ct)
 
-def backup_db():
     folder = os.path.join(DATA, "backups")
     os.makedirs(folder, exist_ok=True)
 
