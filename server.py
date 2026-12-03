@@ -233,9 +233,7 @@ class H(BaseHTTPRequestHandler):
                             extra_headers={"Content-Disposition": 'attachment; filename="%s"' % filename})
 
         if p == "/api/restore" and m == "POST":
-            if self.u["role"] != "admin":
-                return self.out(403, {"error": "yetki"})
-
+            return self.out(400, {"error": "Yedek hazirlanamadi"})
             try:
                 body = self.body()
                 name = body.get("name", "")
