@@ -312,9 +312,11 @@ def hourly():
 if __name__ == "__main__":
     if os.environ.get("PANEL_DATA") and not os.path.ismount(DATA):
         print("UYARI: %s bir Volume degil; her deploy'da veriler silinebilir. Railway'de bu yola Volume baglayin." % DATA, flush=True)
-init_pw()
-auth.execute("UPDATE ses SET exp=MIN(exp, ?)", (int(time.time()) + 24 * 3600,))
-ensure_all()
+
+    init_pw()
+    auth.execute("UPDATE ses SET exp=MIN(exp, ?)", (int(time.time()) + 24 * 3600,))
+    ensure_all()
+
     try: backup_db()
     except Exception as e: print("Ilk yedekleme hatasi:", e, flush=True)
     threading.Thread(target=hourly, daemon=True).start()
