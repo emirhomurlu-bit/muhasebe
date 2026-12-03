@@ -233,30 +233,26 @@ class H(BaseHTTPRequestHandler):
                             extra_headers={"Content-Disposition": 'attachment; filename="%s"' % filename})
 
         if p == "/api/restore" and m == "POST":
-            return self.out(400, {"error": "Yedek hazirlanamadi"})
+            if self.u["role"] != "admin":
+                return self.out(403, {"error": "yetki"})
+
             try:
                 body = self.body()
                 name = body.get("name", "")
 
                 if body.get("confirm") is not True:
-                    return self.out(400, {
-                        "error": "Geri yukleme onayi gerekli"
-                    })
+                    return self.out(400, {"error": "Onay gerekli"})
 
                 if not isinstance(name, str) or not re.fullmatch(
                     r"backup-\d{4}-\d{2}-\d{2}\.zip", name
                 ):
-                    return self.out(400, {
-                        "error": "Gecersiz yedek adi"
-                    })
+                    return self.out(400, {"error": "Gecersiz yedek adi"})
 
                 folder = os.path.join(DATA, "backups")
                 path = os.path.join(folder, name)
 
                 if not os.path.isfile(path):
-                    return self.out(404, {
-                        "error": "Yedek bulunamadi"
-                    })
+                    return self.out(404, {"error": "Yedek bulunamadi"})
 
                 with open(path, "rb") as f:
                     data = f.read()
@@ -276,38 +272,6 @@ class H(BaseHTTPRequestHandler):
                 return self.out(400, {
                     "error": "Geri yukleme tamamlanamadi"
                 })
-            if self.u["role"] != "admin":
-                return self.out(403, {"error": "yetki"})
-
-            try:
-                body = self.body()
-                name = body.get("name", "")
-
-                if not re.fullmatch(r"backup-\d{4}-\d{2}-\d{2}\.zip", name):
-                    return self.out(400, {"error": "Gecersiz yedek adi"})
-
-                folder = os.path.join(DATA, "backups")
-                path = os.path.join(folder, name)
-
-                if not os.path.isfile(path):
-                    return self.out(404, {"error": "Yedek bulunamadi"})
-
-                with open(path, "rb") as f:
-                    data = f.read()
-
-                validate_backup(data)
-                safety_name = backup_before_restore()
-
-                return self.out(200, {
-                    "ok": True,
-                    "safety_backup": safety_name,
-                    "message": "Yedek kontrol edildi, guvenlik yedegi alindi"
-                })
-
-            except Exception as e:
-                print("Geri yukleme hazirlik hatasi:", e, flush=True)
-                return self.out(400, {"error": "Yedek hazirlanamadi"})
-        if p == "/api/logout" and m == "POST":
             with L: auth.execute("DELETE FROM ses WHERE tok=?", (self.token(),))
             return self.out(200, {})
         if m == "DELETE" and self.u["role"] == "staff": return self.out(403, {"error": "yetki"})
