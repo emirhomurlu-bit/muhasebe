@@ -352,7 +352,7 @@ class H(BaseHTTPRequestHandler):
 
 
     def hourly():
-    while True:
+        while True:
         time.sleep(3600)
         try:
             ensure()
