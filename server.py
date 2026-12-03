@@ -655,6 +655,7 @@ if __name__ == "__main__":
     if os.environ.get("PANEL_DATA") and not os.path.ismount(DATA):
         print("UYARI: %s bir Volume degil; her deploy'da veriler silinebilir. Railway'de bu yola Volume baglayin." % DATA, flush=True)
 
+    recover_interrupted_restore()
     init_pw()
     auth.execute("UPDATE ses SET exp=MIN(exp, ?)", (int(time.time()) + 24 * 3600,))
     ensure_all()
