@@ -275,8 +275,6 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/logout" and m == "POST":
             with L: auth.execute("DELETE FROM ses WHERE tok=?", (self.token(),))
             return self.out(200, {})
-            with L: auth.execute("DELETE FROM ses WHERE tok=?", (self.token(),))
-            return self.out(200, {})
         if m == "DELETE" and self.u["role"] == "staff": return self.out(403, {"error": "yetki"})
         if p == "/api/rev" and m == "GET":
             with L: return self.out(200, {"rev": rev()})
