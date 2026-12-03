@@ -7,6 +7,7 @@ box.innerHTML=`<section class="cd" id="cr"><h2>Cari hesaplar<span class="mu" id=
 <p class="mu" style="margin:10px 0 4px">Kayıtlarda “Müşteri / tedarikçi” alanına cari adını aynen yazdığında bakiye otomatik hesaplanır. Alacak: bekleyen gelir, borç: bekleyen gider.</p>
 <div class="ov"><table><thead><tr><th>Cari</th><th class="r">Alacak</th><th class="r">Borç</th><th class="r">Net</th><th class="r">Gün</th><th></th></tr></thead><tbody id="cb"></tbody></table></div></section>
 <section class="cd" id="us" hidden><h2>Kullanıcılar<span class="mu" id="um"></span></h2><div class="tl" style="margin:8px 0 12px"><button type="button" class="ic" id="backupBtn" hidden>Yedeği indir</button><span class="mu" id="backupMsg"></span></div>
+<div id="backupHistory" class="mu" style="margin:8px 0 12px"></div>
 <form id="uf"><div class="fg"><label>Kullanıcı adı<input name="name" required minlength="3" autocomplete="off"></label><label>Şifre (en az 8)<input type="password" name="password" required minlength="8" autocomplete="new-password"></label><label>Yetki<select name="role"><option value="staff">Personel</option></select></label></div>
 <div class="tl" style="margin:12px 0 0"><button class="pr">Kullanıcı ekle</button><span class="ng" id="ue"></span></div></form><div id="ul" style="margin-top:10px"></div></section>`;
 while(box.firstChild)w.append(box.firstChild);
@@ -16,8 +17,29 @@ $("#cb").innerHTML=CR.length?CR.map(c=>`<tr><td><b>${esc(c.n)}</b><br><small cla
 const adm=ME&&ME.role=="admin";$("#us").hidden=!ME||ME.role=="staff";$("#backupBtn").hidden=!adm;$("#um").textContent=ME?" · "+ro[ME.role]+": "+ME.name:"";
 $("#uf").role.innerHTML='<option value="staff">Personel</option>'+(adm?'<option value="owner">İşletme sahibi (ayrı veri alanı)</option>':"");
 $("#ul").innerHTML=US.map(u=>`<div class="ln"><span>${esc(u.name)} · ${ro[u.role]}${adm?" · işletme #"+u.owner:""}</span>${u.id==ME.id||u.id==1?"":`<button class="ic" data-u="${u.id}">Sil</button>`}</div>`).join("")}
-async function refresh(){ME=await api("GET","/api/me");CR=await api("GET","/api/cari");US=ME.role=="staff"?[]:await api("GET","/api/users");draw()}
-$("#backupBtn").onclick=async()=>{
+async function loadBackupHistory(){
+  const el=$("#backupHistory");
+  try{
+    const r=await fetch("/api/backups",{headers:{Authorization:"Bearer "+TK}});
+    if(!r.ok)throw r.status;
+    const data=await r.json();
+    const files=data.backups||[];
+    el.innerHTML="<b>Yedekleme geçmişi</b>"+(
+      files.length
+        ? files.map(f=>`<div style="padding:6px 0">${esc(f.date)} · ${(f.size/1024/1024).toFixed(2)} MB</div>`).join("")
+        : "<div>Henüz kayıtlı yedek yok.</div>"
+    );
+  }catch(e){
+    el.textContent="Yedek geçmişi yüklenemedi.";
+  }
+}
+  async function refresh(){
+  ME=await api("GET","/api/me");
+  CR=await api("GET","/api/cari");
+  US=ME.role=="staff"?[]:await api("GET","/api/users");
+  draw();
+  if(ME.role=="admin")loadBackupHistory();
+}
   const b=$("#backupBtn"),m=$("#backupMsg");b.disabled=true;m.textContent="Yedek hazırlanıyor…";
   try{
     const r=await fetch("/api/backup",{headers:{Authorization:"Bearer "+TK}});
