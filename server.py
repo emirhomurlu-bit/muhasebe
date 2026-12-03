@@ -89,11 +89,24 @@ def ensure():
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     def log_message(self, *a): pass
-    def out(self, code, obj=None, raw=None, ct="application/json; charset=utf-8"):
-        b = raw if raw is not None else json.dumps(obj, ensure_ascii=False).encode()
-        self.send_response(code)
-        for k, v in (("Content-Type", ct), ("Content-Length", str(len(b))), ("X-Content-Type-Options", "nosniff"),
-                     ("Cache-Control", "no-store" if raw is None else "no-cache")): self.send_header(k, v)
+    
+def out(self, code, obj=None, raw=None, ct="application/json; charset=utf-8", cookie=None):
+    b = raw if raw is not None else json.dumps(obj, ensure_ascii=False).encode()
+    self.send_response(code)
+    for k, v in (
+        ("Content-Type", ct),
+        ("Content-Length", str(len(b))),
+        ("X-Content-Type-Options", "nosniff"),
+        ("Cache-Control", "no-store" if raw is None else "no-cache")
+    ):
+        self.send_header(k, v)
+
+    if cookie:
+        self.send_header("Set-Cookie", cookie)
+
+    self.end_headers()
+    self.wfile.write(b)
+
         self.end_headers(); self.wfile.write(b)
     def body(self):
         n = int(self.headers.get("Content-Length") or 0)
