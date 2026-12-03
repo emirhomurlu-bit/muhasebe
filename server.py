@@ -277,14 +277,27 @@ class H(BaseHTTPRequestHandler):
             return self.out(200, {})
         if m == "DELETE" and self.u["role"] == "staff": return self.out(403, {"error": "yetki"})
         if p == "/api/rev" and m == "GET":
-            with L: return self.out(200, {"rev": rev()})
+            with L:
+                return self.out(200, {"rev": rev()})
+
         if p == "/api/state" and m == "GET":
             ensure()
             with L:
-                R = [json.loads(r[0]) for r in db.execute("SELECT js FROM rec")]
-                U = [dict(json.loads(r[1]), id=r[0]) for r in db.execute("SELECT id, js FROM rule")]
-                return self.out(200, {"rev": rev(), "records": R, "rules": U})
-                if p == "/api/sync" and m == "POST":
+                records = [
+                    json.loads(r[0])
+                    for r in db.execute("SELECT js FROM rec")
+                ]
+                rules = [
+                    dict(json.loads(r[1]), id=r[0])
+                    for r in db.execute("SELECT id, js FROM rule")
+                ]
+                return self.out(200, {
+                    "rev": rev(),
+                    "records": records,
+                    "rules": rules
+                })
+
+        if p == "/api/sync" and m == "POST":
             b = self.body()
             base_rev = b.get("base_rev")
 
@@ -298,11 +311,10 @@ class H(BaseHTTPRequestHandler):
                 return self.out(403, {"error": "yetki"})
 
             with L:
-                current_rev = rev()
-                if base_rev != current_rev:
+                if base_rev != rev():
                     return self.out(409, {
                         "error": "revision_conflict",
-                        "rev": current_rev
+                        "rev": rev()
                     })
 
                 db.execute("BEGIN")
@@ -322,6 +334,43 @@ class H(BaseHTTPRequestHandler):
                     raise
 
                 return self.out(200, {"rev": new_rev})
+
+        if p == "/api/rules" and m == "POST":
+            b = self.body()
+            a = float(b["a"])
+            day = int(b["day"])
+            k = float(b.get("k", 0))
+            fr = str(b["from"])
+
+            if not (
+                a > 0
+                and 1 <= day <= 31
+                and re.match(r"^\d{4}-(0[1-9]|1[0-2])$", fr)
+                and b["t"] in ("g", "e")
+            ):
+                raise ValueError
+
+            rule = {
+                "t": b["t"],
+                "n": str(b.get("n", ""))[:200],
+                "p": "",
+                "c": str(b["c"])[:60],
+                "a": round(a, 2),
+                "k": k if 0 <= k <= 100 else 0,
+                "day": day,
+                "from": fr
+            }
+
+            with L:
+                db.execute(
+                    "INSERT INTO rule VALUES(?,?)",
+                    (secrets.token_hex(4), json.dumps(rule, ensure_ascii=False))
+                )
+            ensure()
+            with L:
+                return self.out(200, {"rev": bump()})
+
+        if p.startswith("/api/rules/") and m == "DELETE":
             with L:
                 db.execute("DELETE FROM rule WHERE id=?", (p[11:],))
                 return self.out(200, {"rev": bump()})
