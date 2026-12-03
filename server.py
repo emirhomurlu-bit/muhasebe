@@ -40,7 +40,10 @@ def reopen_databases():
         conn.close()
 
     TD.clear()
-
+    for suffix in ("-wal", "-shm"):
+        path = os.path.join(DATA, "auth.db" + suffix)
+        if os.path.exists(path):
+            os.remove(path)
     auth.close()
 
     auth = sqlite3.connect(
