@@ -434,6 +434,26 @@ def backup_before_restore():
 
     os.replace(tmp, path)
     return name
+def prepare_restore(data):
+    prepared = {}
+
+    with zipfile.ZipFile(io.BytesIO(data), "r") as z:
+        for name in z.namelist():
+            if name == "auth.sql":
+                db_name = "auth.db"
+            elif name == "panel.sql":
+                db_name = "panel.db"
+            else:
+                owner = re.fullmatch(r"isletme-(\d+)\.sql", name)
+                if not owner:
+                    raise ValueError("Gecersiz yedek dosyasi")
+                db_name = "t%s.db" % owner.group(1)
+
+            con = sqlite3.connect(":memory:")
+            con.executescript(z.read(name).decode("utf-8"))
+            prepared[db_name] = con
+
+    return prepared
 def backup_db():
     """Günlük yedek arşivini Volume içindeki backups klasörüne kaydeder; son 14 yedeği tutar."""
     folder = os.path.join(DATA, "backups")
