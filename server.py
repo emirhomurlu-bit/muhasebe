@@ -284,29 +284,44 @@ class H(BaseHTTPRequestHandler):
                 R = [json.loads(r[0]) for r in db.execute("SELECT js FROM rec")]
                 U = [dict(json.loads(r[1]), id=r[0]) for r in db.execute("SELECT id, js FROM rule")]
                 return self.out(200, {"rev": rev(), "records": R, "rules": U})
-        if p == "/api/sync" and m == "POST":
-            b = self.body(); up = [clean(r) for r in b.get("upsert", [])]; de = [str(i)[:40] for i in b.get("delete", [])]
-                        # Personel kayit silemesin.
+                if p == "/api/sync" and m == "POST":
+            b = self.body()
+            base_rev = b.get("base_rev")
+
+            if type(base_rev) is not int or base_rev < 0:
+                return self.out(400, {"error": "invalid_revision"})
+
+            up = [clean(r) for r in b.get("upsert", [])]
+            de = [str(i)[:40] for i in b.get("delete", [])]
+
             if self.u["role"] == "staff" and de:
                 return self.out(403, {"error": "yetki"})
+
             with L:
+                current_rev = rev()
+                if base_rev != current_rev:
+                    return self.out(409, {
+                        "error": "revision_conflict",
+                        "rev": current_rev
+                    })
+
                 db.execute("BEGIN")
                 try:
-                    for r in up: db.execute("INSERT OR REPLACE INTO rec VALUES(?,?)", (r["id"], json.dumps(r, ensure_ascii=False)))
-                    for i in de: db.execute("DELETE FROM rec WHERE id=?", (i,))
+                    for r in up:
+                        db.execute(
+                            "INSERT OR REPLACE INTO rec VALUES(?,?)",
+                            (r["id"], json.dumps(r, ensure_ascii=False))
+                        )
+                    for i in de:
+                        db.execute("DELETE FROM rec WHERE id=?", (i,))
+
+                    new_rev = bump()
                     db.execute("COMMIT")
                 except Exception:
-                    db.execute("ROLLBACK"); raise
-                return self.out(200, {"rev": bump()})
-        if p == "/api/rules" and m == "POST":
-            b = self.body(); a = float(b["a"]); day = int(b["day"]); k = float(b.get("k", 0)); fr = str(b["from"])
-            if not (a > 0 and 1 <= day <= 31 and re.match(r"^\d{4}-(0[1-9]|1[0-2])$", fr) and b["t"] in ("g", "e")): raise ValueError
-            r = {"t": b["t"], "n": str(b.get("n", ""))[:200], "p": "", "c": str(b["c"])[:60], "a": round(a, 2),
-                 "k": k if 0 <= k <= 100 else 0, "day": day, "from": fr}
-            with L: db.execute("INSERT INTO rule VALUES(?,?)", (secrets.token_hex(4), json.dumps(r, ensure_ascii=False)))
-            ensure()
-            with L: return self.out(200, {"rev": bump()})
-        if p.startswith("/api/rules/") and m == "DELETE":
+                    db.execute("ROLLBACK")
+                    raise
+
+                return self.out(200, {"rev": new_rev})
             with L:
                 db.execute("DELETE FROM rule WHERE id=?", (p[11:],))
                 return self.out(200, {"rev": bump()})
