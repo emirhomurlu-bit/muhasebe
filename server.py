@@ -33,26 +33,21 @@ auth = sqlite3.connect(os.path.join(DATA, "auth.db"), check_same_thread=False, i
 auth.executescript("""CREATE TABLE IF NOT EXISTS usr(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, pw TEXT, role TEXT, owner INTEGER);
 CREATE TABLE IF NOT EXISTS ses(tok TEXT PRIMARY KEY, uid INTEGER, exp INTEGER);""")
 
+def close_databases():
+    global auth, TD
+
+    for conn in list(TD.values()):
+        conn.close()
+
+    TD.clear()
+    auth.close()
+    TL.c = None
+
+
 def reopen_databases():
     global auth, TD
 
-    for owner, conn in list(TD.items()):
-        conn.close()
-
-        db_name = "panel.db" if owner == 1 else "t%d.db" % owner
-        for suffix in ("-wal", "-shm"):
-            path = os.path.join(DATA, db_name + suffix)
-            if os.path.exists(path):
-                os.remove(path)
-
     TD.clear()
-
-    auth.close()
-
-    for suffix in ("-wal", "-shm"):
-        path = os.path.join(DATA, "auth.db" + suffix)
-        if os.path.exists(path):
-            os.remove(path)
 
     auth = sqlite3.connect(
         os.path.join(DATA, "auth.db"),
@@ -68,6 +63,7 @@ def reopen_databases():
         role TEXT,
         owner INTEGER
     );
+
     CREATE TABLE IF NOT EXISTS ses(
         tok TEXT PRIMARY KEY,
         uid INTEGER,
