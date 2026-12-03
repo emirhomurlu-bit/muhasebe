@@ -499,6 +499,7 @@ def backup_before_restore():
     os.replace(tmp, path)
     return name
 def prepare_restore(data):
+    validate_backup(data)    
     folder = os.path.join(
         DATA, "restore-" + secrets.token_hex(8)
     )
