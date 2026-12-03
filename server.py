@@ -563,19 +563,73 @@ def is_database_file(name):
     ))
 
 
+def recover_interrupted_restore():
+    marker = os.path.join(DATA, "restore-state.json")
+    if not os.path.isfile(marker):
+        return
+
+    with open(marker, "r") as f:
+        state = json.load(f)
+
+    rollback_name = state.get("rollback", "")
+    stage_name = state.get("stage", "")
+    phase = state.get("phase")
+
+    if not re.fullmatch(r"restore-old-[a-f0-9]+", rollback_name):
+        raise RuntimeError("Geri yukleme kaydi gecersiz")
+    if not re.fullmatch(r"restore-[a-f0-9]+", stage_name):
+        raise RuntimeError("Geri yukleme klasoru gecersiz")
+    if phase not in ("moving", "installing"):
+        raise RuntimeError("Geri yukleme asamasi gecersiz")
+
+    rollback = os.path.join(DATA, rollback_name)
+    stage = os.path.join(DATA, stage_name)
+
+    close_databases()
+
+    if phase == "installing":
+        for name in os.listdir(DATA):
+            if is_database_file(name):
+                os.remove(os.path.join(DATA, name))
+
+    if os.path.isdir(rollback):
+        for name in os.listdir(rollback):
+            os.replace(
+                os.path.join(rollback, name),
+                os.path.join(DATA, name)
+            )
+
+    reopen_databases()
+    shutil.rmtree(stage, ignore_errors=True)
+    shutil.rmtree(rollback, ignore_errors=True)
+    os.remove(marker)
+
+
 def apply_restore(data):
     stage, prepared = prepare_restore(data)
 
-    rollback = os.path.join(
-        DATA, "restore-old-" + secrets.token_hex(8)
-    )
+    rollback_name = "restore-old-" + secrets.token_hex(8)
+    rollback = os.path.join(DATA, rollback_name)
+    stage_name = os.path.basename(stage)
+    marker = os.path.join(DATA, "restore-state.json")
+    tmp = marker + ".tmp"
+
     os.makedirs(rollback, exist_ok=False)
 
-    swap_started = False
+    def save_state(phase):
+        with open(tmp, "w") as f:
+            json.dump({
+                "rollback": rollback_name,
+                "stage": stage_name,
+                "phase": phase
+            }, f)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, marker)
 
     try:
+        save_state("moving")
         close_databases()
-        swap_started = True
 
         for name in os.listdir(DATA):
             if is_database_file(name):
@@ -584,43 +638,24 @@ def apply_restore(data):
                     os.path.join(rollback, name)
                 )
 
+        save_state("installing")
+
         for name, source in prepared.items():
-            os.replace(
-                source,
-                os.path.join(DATA, name)
-            )
+            os.replace(source, os.path.join(DATA, name))
 
         reopen_databases()
-
-    except Exception:
-        if not swap_started:
-            shutil.rmtree(stage, ignore_errors=True)
-            shutil.rmtree(rollback, ignore_errors=True)
-            raise
-
-        try:
-            close_databases()
-        except Exception:
-            pass
-
-        for name in os.listdir(DATA):
-            if is_database_file(name):
-                os.remove(os.path.join(DATA, name))
-
-        for name in os.listdir(rollback):
-            os.replace(
-                os.path.join(rollback, name),
-                os.path.join(DATA, name)
-            )
-
-        reopen_databases()
+        os.remove(marker)
 
         shutil.rmtree(stage, ignore_errors=True)
         shutil.rmtree(rollback, ignore_errors=True)
-        raise
 
-    shutil.rmtree(stage, ignore_errors=True)
-    shutil.rmtree(rollback, ignore_errors=True)
+    except Exception:
+        if os.path.isfile(marker):
+            recover_interrupted_restore()
+        else:
+            shutil.rmtree(stage, ignore_errors=True)
+            shutil.rmtree(rollback, ignore_errors=True)
+        raise
 def backup_db():
     """Günlük yedek arşivini Volume içindeki backups klasörüne kaydeder; son 14 yedeği tutar."""
     folder = os.path.join(DATA, "backups")
