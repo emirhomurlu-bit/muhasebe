@@ -144,8 +144,26 @@ class H(BaseHTTPRequestHandler):
                 fails[ip] = F + [now]
                 for k in [k for k, v in fails.items() if not v or now - v[-1] >= 600]: fails.pop(k, None)
             time.sleep(1); return self.out(401, {"error": "pw"})
-        if not self.authed(): return self.out(401, {"error": "auth"})
-        if p == "/api/backup" and m == "GET":
+        if not self.authed(): return self.out(401, {"error": "auth"})        
+        if p == "/api/backups" and m == "GET":
+            if self.u["role"] != "admin":
+                return self.out(403, {"error": "yetki"})
+            folder = os.path.join(DATA, "backups")
+            os.makedirs(folder, exist_ok=True)
+            files = []
+            for name in sorted(os.listdir(folder), reverse=True):
+                if name.startswith("backup-") and name.endswith(".zip"):
+                    path = os.path.join(folder, name)
+                    if os.path.isfile(path):
+                        files.append({
+                            "name": name,
+                            "size": os.path.getsize(path),
+                            "date": time.strftime(
+                                "%d.%m.%Y %H:%M",
+                                time.localtime(os.path.getmtime(path))
+                            )
+                        })
+            return self.out(200, {"backups": files})            
             if self.u["role"] != "admin": return self.out(403, {"error": "yetki"})
             data = backup_archive()
             filename = "muhasebe-yedek-%s.zip" % time.strftime("%Y-%m-%d")
