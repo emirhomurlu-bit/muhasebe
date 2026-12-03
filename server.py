@@ -107,7 +107,6 @@ def out(self, code, obj=None, raw=None, ct="application/json; charset=utf-8", co
     self.end_headers()
     self.wfile.write(b)
 
-        self.end_headers(); self.wfile.write(b)
     def body(self):
         n = int(self.headers.get("Content-Length") or 0)
         if n > 8_000_000: raise ValueError
