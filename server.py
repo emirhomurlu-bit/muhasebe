@@ -163,6 +163,7 @@ class H(BaseHTTPRequestHandler):
                                 time.localtime(os.path.getmtime(path))
                             )
                         })        if p == "/api/backup" and m == "GET":
+        if p == "/api/backup" and m == "GET":
             if self.u["role"] != "admin":
                 return self.out(403, {"error": "yetki"})
             data = backup_archive()
