@@ -40,15 +40,26 @@ async function loadBackupHistory(){
   draw();
   if(ME.role=="admin")loadBackupHistory();
 }
-  const b=$("#backupBtn"),m=$("#backupMsg");b.disabled=true;m.textContent="Yedek hazırlanıyor…";
+$("#backupBtn").onclick=async()=>{
+  const b=$("#backupBtn"),m=$("#backupMsg");
+  b.disabled=true;
+  m.textContent="Yedek hazırlanıyor…";
   try{
     const r=await fetch("/api/backup",{headers:{Authorization:"Bearer "+TK}});
     if(!r.ok)throw r.status;
     const blob=await r.blob(),url=URL.createObjectURL(blob),a=document.createElement("a");
-    a.href=url;a.download="muhasebe-yedek.zip";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+    a.href=url;
+    a.download="muhasebe-yedek.zip";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
     m.textContent="Yedek indirildi.";
-  }catch(e){m.textContent="Yedek indirilemedi. Tekrar dene."}
-  finally{b.disabled=false}
+  }catch(e){
+    m.textContent="Yedek indirilemedi. Tekrar dene.";
+  }finally{
+    b.disabled=false;
+  }
 };
 $("#pf").onsubmit=async e=>{e.preventDefault();const f=e.target,b=Object.fromEntries(new FormData(f));try{await api("POST","/api/parties",b);f.reset();await refresh()}catch(x){}};
 $("#cb").onclick=async e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.x){open=open==b.dataset.x?null:b.dataset.x;draw()}else if(confirm("Bu cari silinsin mi? Bağlı kayıtlar silinmez.")){await api("DELETE","/api/parties/"+b.dataset.d);await refresh()}};
