@@ -405,7 +405,13 @@ def validate_backup(data):
 
         try:
             auth_db.executescript(z.read("auth.sql").decode("utf-8"))
+            auth_check = auth_db.execute(
+                "PRAGMA integrity_check"
+            ).fetchone()
 
+            if not auth_check or auth_check[0] != "ok":
+                raise ValueError("Kullanıcı veritabanı bütünlük hatası")
+            
             tables = {
                 r[0] for r in auth_db.execute(
                     "SELECT name FROM sqlite_master WHERE type='table'"
