@@ -231,7 +231,14 @@ function showLogin(){$("#lg").hidden=false;$("#lp").focus()}
 async function load(){const j=await api("GET","/api/state");R=j.records;RU=j.rules;REV=j.rev;SN={};R.forEach(r=>SN[r.id]=JSON.stringify(r));dirty=false;render();rrender();ss(true)}
 async function push(){if(pushing||!dirty)return;pushing=true;try{const cur={};R.forEach(r=>cur[r.id]=JSON.stringify(r));
 const up=R.filter(r=>SN[r.id]!==cur[r.id]),del=Object.keys(SN).filter(i=>!(i in cur));dirty=false;
-if(up.length||del.length){const j=await api("POST","/api/sync",{upsert:up,delete:del});REV=j.rev}SN=cur;ss(true)}catch(e){dirty=true;ss(false)}pushing=false}
+if(up.length||del.length){
+    const j=await api("POST","/api/sync",{
+        upsert:up,
+        delete:del,
+        base_rev:REV
+    });
+    REV=j.rev;
+}SN=cur;ss(true)}catch(e){dirty=true;ss(false)}pushing=false}
 async function poll(){try{const j=await api("GET","/api/rev");if(j.rev!=REV&&!dirty)await load();else ss(true)}catch(e){ss(false)}}
 $("#lf").onsubmit=async e=>{e.preventDefault();try{const r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("#lp").value})});
 if(!r.ok)throw r.status;TK=(await r.json()).token;try{localStorage.setItem("muh_tk",TK)}catch(x){}$("#lp").value="";$("#le").textContent="";$("#lg").hidden=true;await load()}
