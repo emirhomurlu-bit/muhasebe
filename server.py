@@ -575,41 +575,148 @@ def recover_interrupted_restore():
     phase = state.get("phase")
 
     if not re.fullmatch(r"restore-old-[a-f0-9]+", rollback_name):
-        raise RuntimeError("Geri yukleme kaydi gecersiz")
+        raise RuntimeError("Gecersiz kurtarma kaydi")
     if not re.fullmatch(r"restore-[a-f0-9]+", stage_name):
-        raise RuntimeError("Geri yukleme klasoru gecersiz")
+        raise RuntimeError("Gecersiz gecici klasor")
     if phase not in ("moving", "installing"):
-        raise RuntimeError("Geri yukleme asamasi gecersiz")
+        raise RuntimeError("Gecersiz kurtarma asamasi")
 
     rollback = os.path.join(DATA, rollback_name)
     stage = os.path.join(DATA, stage_name)
 
     if not os.path.isdir(rollback):
-        raise RuntimeError("Eski veritabani yedegi bulunamadi")
+        raise RuntimeError("Kurtarma klasoru bulunamadi")
 
-    old_files = os.listdir(rollback)
-    if not {"auth.db", "panel.db"}.issubset(old_files):
-        raise RuntimeError("Eski veritabanlari eksik")
-    if any(not is_database_file(n) for n in old_files):
-        raise RuntimeError("Gecersiz kurtarma dosyasi")
+    old_files = state.get("old_files")
 
-    close_databases()
+    if phase == "installing" and old_files is None:
+        old_files = sorted(os.listdir(rollback))
+        state["old_files"] = old_files
+
+        tmp = marker + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(state, f)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, marker)
 
     if phase == "installing":
+        if not isinstance(old_files, list):
+            raise RuntimeError("Eski dosya listesi gecersiz")
+        if not {"auth.db", "panel.db"}.issubset(old_files):
+            raise RuntimeError("Eski veritabanlari eksik")
+        if any(not is_database_file(n) for n in old_files):
+            raise RuntimeError("Gecersiz eski dosya")
+
+    rollback_files = os.listdir(rollback)
+    if any(not is_database_file(n) for n in rollback_files):
+        raise RuntimeError("Gecersiz kurtarma dosyasi")
+
+    for conn in list(TD.values()):
+        try:
+            conn.close()
+        except sqlite3.Error:
+            pass
+    TD.clear()
+
+    try:
+        auth.close()
+    except sqlite3.Error:
+        pass
+    TL.c = None
+
+    if phase == "moving":
+        for name in rollback_files:
+            os.replace(
+                os.path.join(rollback, name),
+                os.path.join(DATA, name)
+            )
+
+    else:
+        old_set = set(old_files)
+
         for name in os.listdir(DATA):
-            if is_database_file(name):
+            if is_database_file(name) and name not in old_set:
                 os.remove(os.path.join(DATA, name))
 
-    for name in os.listdir(rollback):
-        os.replace(
-            os.path.join(rollback, name),
-            os.path.join(DATA, name)
-        )
+        for name in old_files:
+            source = os.path.join(rollback, name)
+            target = os.path.join(DATA, name)
+
+            if os.path.isfile(source):
+                os.replace(source, target)
+            elif not os.path.isfile(target):
+                raise RuntimeError("Kurtarilacak veritabani eksik: " + name)
+
+    if not os.path.isfile(os.path.join(DATA, "auth.db")):
+        raise RuntimeError("auth.db kurtarilamadi")
+    if not os.path.isfile(os.path.join(DATA, "panel.db")):
+        raise RuntimeError("panel.db kurtarilamadi")
 
     reopen_databases()
+
+    os.remove(marker)
     shutil.rmtree(stage, ignore_errors=True)
     shutil.rmtree(rollback, ignore_errors=True)
-    os.remove(marker)
+
+
+def apply_restore(data):
+    stage, prepared = prepare_restore(data)
+
+    rollback_name = "restore-old-" + secrets.token_hex(8)
+    rollback = os.path.join(DATA, rollback_name)
+    stage_name = os.path.basename(stage)
+    marker = os.path.join(DATA, "restore-state.json")
+    tmp = marker + ".tmp"
+
+    os.makedirs(rollback, exist_ok=False)
+
+    def save_state(phase, old_files=None):
+        state = {
+            "rollback": rollback_name,
+            "stage": stage_name,
+            "phase": phase
+        }
+        if old_files is not None:
+            state["old_files"] = old_files
+
+        with open(tmp, "w") as f:
+            json.dump(state, f)
+            f.flush()
+            os.fsync(f.fileno())
+
+        os.replace(tmp, marker)
+
+    try:
+        save_state("moving")
+        close_databases()
+
+        for name in os.listdir(DATA):
+            if is_database_file(name):
+                os.replace(
+                    os.path.join(DATA, name),
+                    os.path.join(rollback, name)
+                )
+
+        old_files = sorted(os.listdir(rollback))
+        save_state("installing", old_files)
+
+        for name, source in prepared.items():
+            os.replace(source, os.path.join(DATA, name))
+
+        reopen_databases()
+        os.remove(marker)
+
+        shutil.rmtree(stage, ignore_errors=True)
+        shutil.rmtree(rollback, ignore_errors=True)
+
+    except Exception:
+        if os.path.isfile(marker):
+            recover_interrupted_restore()
+        else:
+            shutil.rmtree(stage, ignore_errors=True)
+            shutil.rmtree(rollback, ignore_errors=True)
+        raise
 def apply_restore(data):
     stage, prepared = prepare_restore(data)
 
