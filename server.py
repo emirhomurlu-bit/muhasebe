@@ -36,15 +36,23 @@ CREATE TABLE IF NOT EXISTS ses(tok TEXT PRIMARY KEY, uid INTEGER, exp INTEGER);"
 def reopen_databases():
     global auth, TD
 
-    for conn in list(TD.values()):
+    for owner, conn in list(TD.items()):
         conn.close()
 
+        db_name = "panel.db" if owner == 1 else "t%d.db" % owner
+        for suffix in ("-wal", "-shm"):
+            path = os.path.join(DATA, db_name + suffix)
+            if os.path.exists(path):
+                os.remove(path)
+
     TD.clear()
+
+    auth.close()
+
     for suffix in ("-wal", "-shm"):
         path = os.path.join(DATA, "auth.db" + suffix)
         if os.path.exists(path):
             os.remove(path)
-    auth.close()
 
     auth = sqlite3.connect(
         os.path.join(DATA, "auth.db"),
