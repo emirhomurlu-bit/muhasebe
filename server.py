@@ -160,17 +160,21 @@ def token(self):
                 for k in [k for k, v in fails.items() if not v or now - v[-1] >= 600]: fails.pop(k, None)
             time.sleep(1); return self.out(401, {"error": "pw"})
         if not self.authed(): return self.out(401, {"error": "auth"})
+
         if p == "/api/logout" and m == "POST":
             with L:
                 db.execute("DELETE FROM sess WHERE tok=?", (self.token(),))
 
-return self.out(
-    200,
-    {},
-    cookie="muh_tk=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax"
-)
+            return self.out(
+                200,
+                {},
+                cookie="muh_tk=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax"
+            )
+
         if p == "/api/rev" and m == "GET":
-            with L: return self.out(200, {"rev": rev()})
+            with L:
+                return self.out(200, {"rev": rev()})
+
         if p == "/api/state" and m == "GET":
             ensure()
             with L:
