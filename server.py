@@ -146,6 +146,39 @@ class H(BaseHTTPRequestHandler):
             time.sleep(1); return self.out(401, {"error": "pw"})
         if not self.authed(): return self.out(401, {"error": "auth"})        
         if p == "/api/backups" and m == "GET":
+        if p == "/api/restore" and m == "POST":
+    if self.u["role"] != "admin":
+        return self.out(403, {"error": "yetki"})
+
+    try:
+        body = self.body()
+        name = body.get("name", "")
+
+        if not re.fullmatch(r"backup-\d{4}-\d{2}-\d{2}\.zip", name):
+            return self.out(400, {"error": "Gecersiz yedek adi"})
+
+        folder = os.path.join(DATA, "backups")
+        path = os.path.join(folder, name)
+
+        if not os.path.isfile(path):
+            return self.out(404, {"error": "Yedek bulunamadi"})
+
+        with open(path, "rb") as f:
+            data = f.read()
+
+        validate_backup(data)
+
+        safety_name = backup_before_restore()
+
+        return self.out(200, {
+            "ok": True,
+            "safety_backup": safety_name,
+            "message": "Yedek kontrol edildi, guvenlik yedegi alindi"
+        })
+
+    except Exception as e:
+        print("Geri yukleme hazirlik hatasi:", e, flush=True)
+        return self.out(400, {"error": "Yedek hazirlanamadi"})    
             if self.u["role"] != "admin":
                 return self.out(403, {"error": "yetki"})
             folder = os.path.join(DATA, "backups")            
@@ -327,6 +360,23 @@ def validate_backup(data):
                 con.close()
 
     return True
+def backup_before_restore():
+    folder = os.path.join(DATA, "backups")
+    os.makedirs(folder, exist_ok=True)
+
+    name = "backup-before-restore-" + time.strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(3) + ".zip"
+    path = os.path.join(folder, name)
+
+    data = backup_archive()
+    tmp = path + ".tmp"
+
+    with open(tmp, "wb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+
+    os.replace(tmp, path)
+    return name
 def backup_db():
     """Günlük yedek arşivini Volume içindeki backups klasörüne kaydeder; son 14 yedeği tutar."""
     folder = os.path.join(DATA, "backups")
