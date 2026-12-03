@@ -33,6 +33,38 @@ auth = sqlite3.connect(os.path.join(DATA, "auth.db"), check_same_thread=False, i
 auth.executescript("""CREATE TABLE IF NOT EXISTS usr(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, pw TEXT, role TEXT, owner INTEGER);
 CREATE TABLE IF NOT EXISTS ses(tok TEXT PRIMARY KEY, uid INTEGER, exp INTEGER);""")
 
+def reopen_databases():
+    global auth, TD
+
+    for conn in list(TD.values()):
+        conn.close()
+
+    TD.clear()
+
+    auth.close()
+
+    auth = sqlite3.connect(
+        os.path.join(DATA, "auth.db"),
+        check_same_thread=False,
+        isolation_level=None
+    )
+
+    auth.executescript("""
+    CREATE TABLE IF NOT EXISTS usr(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT UNIQUE,
+        pw TEXT,
+        role TEXT,
+        owner INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS ses(
+        tok TEXT PRIMARY KEY,
+        uid INTEGER,
+        exp INTEGER
+    );
+    """)
+
+    TL.c = None
 def kv(k):
     r = db.execute("SELECT v FROM kv WHERE k=?", (k,)).fetchone()
     return r[0] if r else None
