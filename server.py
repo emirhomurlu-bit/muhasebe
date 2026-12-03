@@ -116,7 +116,9 @@ class H(BaseHTTPRequestHandler):
     def handle_any(self, m):
         p = urlparse(self.path).path
         try:
-            if p.startswith("/api/"): return self.api(m, p)
+    if p.startswith("/api/"):
+        with L:
+            return self.api(m, p)
             if m == "GET": return self.static(p)
             self.out(405, {"error": "method"})
         except (ValueError, KeyError, TypeError): self.out(400, {"error": "bad request"})
