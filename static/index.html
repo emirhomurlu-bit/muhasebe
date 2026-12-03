@@ -267,9 +267,35 @@ persistPending();
 render();rrender();ss(true);
 if(dirty)push();
 }
-async function push(){if(pushing||!dirty)return;pushing=true;try{const cur={};R.forEach(r=>cur[r.id]=JSON.stringify(r));
-const up=R.filter(r=>SN[r.id]!==cur[r.id]),del=Object.keys(SN).filter(i=>!(i in cur));dirty=false;
-if(up.length||del.length){const j=await api("POST","/api/sync",{upsert:up,delete:del});REV=j.rev}SN=cur;ss(true)}catch(e){dirty=true;ss(false)}pushing=false}
+async function push(){
+if(pushing||!dirty)return;
+pushing=true;
+let again=false;
+try{
+const cur={};
+R.forEach(r=>cur[r.id]=JSON.stringify(r));
+const up=R.filter(r=>SN[r.id]!==cur[r.id]);
+const del=Object.keys(SN).filter(i=>!(i in cur));
+dirty=false;
+if(up.length||del.length){
+const j=await api("POST","/api/sync",{upsert:up,delete:del});
+REV=j.rev;
+}
+SN=cur;
+persistPending();
+const latest={};
+R.forEach(r=>latest[r.id]=JSON.stringify(r));
+dirty=R.some(r=>SN[r.id]!==latest[r.id])||Object.keys(SN).some(i=>!(i in latest));
+again=dirty;
+ss(!dirty);
+}catch(e){
+dirty=true;
+persistPending();
+ss(false);
+}
+pushing=false;
+if(again)push();
+}
 async function poll(){try{const j=await api("GET","/api/rev");if(j.rev!=REV&&!dirty)await load();else ss(true)}catch(e){ss(false)}}
 $("#lf").onsubmit=async e=>{e.preventDefault();try{const r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({user:$("#lu").value,password:$("#lp").value})});
 if(!r.ok)throw r.status;TK=(await r.json()).token;try{localStorage.setItem("muh_tk",TK)}catch(x){}$("#lp").value="";$("#le").textContent="";$("#lg").hidden=true;await load()}
