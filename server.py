@@ -547,6 +547,72 @@ def prepare_restore(data):
             os.remove(os.path.join(folder, name))
         os.rmdir(folder)
         raise
+def is_database_file(name):
+    return bool(re.fullmatch(
+        r"(auth|panel)\.db(?:-(?:wal|shm|journal))?"
+        r"|t\d+\.db(?:-(?:wal|shm|journal))?",
+        name
+    ))
+
+
+def apply_restore(data):
+    stage, prepared = prepare_restore(data)
+
+    rollback = os.path.join(
+        DATA, "restore-old-" + secrets.token_hex(8)
+    )
+    os.makedirs(rollback, exist_ok=False)
+
+    swap_started = False
+
+    try:
+        close_databases()
+        swap_started = True
+
+        for name in os.listdir(DATA):
+            if is_database_file(name):
+                os.replace(
+                    os.path.join(DATA, name),
+                    os.path.join(rollback, name)
+                )
+
+        for name, source in prepared.items():
+            os.replace(
+                source,
+                os.path.join(DATA, name)
+            )
+
+        reopen_databases()
+
+    except Exception:
+        if not swap_started:
+            shutil.rmtree(stage, ignore_errors=True)
+            shutil.rmtree(rollback, ignore_errors=True)
+            raise
+
+        try:
+            close_databases()
+        except Exception:
+            pass
+
+        for name in os.listdir(DATA):
+            if is_database_file(name):
+                os.remove(os.path.join(DATA, name))
+
+        for name in os.listdir(rollback):
+            os.replace(
+                os.path.join(rollback, name),
+                os.path.join(DATA, name)
+            )
+
+        reopen_databases()
+
+        shutil.rmtree(stage, ignore_errors=True)
+        shutil.rmtree(rollback, ignore_errors=True)
+        raise
+
+    shutil.rmtree(stage, ignore_errors=True)
+    shutil.rmtree(rollback, ignore_errors=True)
 def backup_db():
     """Günlük yedek arşivini Volume içindeki backups klasörüne kaydeder; son 14 yedeği tutar."""
     folder = os.path.join(DATA, "backups")
