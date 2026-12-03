@@ -136,7 +136,7 @@ class H(BaseHTTPRequestHandler):
             if ok:
                 tok = secrets.token_urlsafe(32)
                 with L:
-                    auth.execute("INSERT INTO ses VALUES(?,?,?)", (tok, u[0], int(now) + 30 * 86400))
+                    auth.execute("INSERT INTO ses VALUES(?,?,?)", (tok, u[0], int(now) + 24 * 3600))
                     auth.execute("DELETE FROM ses WHERE exp<?", (now,))
                 with L: fails.pop(ip, None)
                 return self.out(200, {"token": tok})
@@ -312,7 +312,9 @@ def hourly():
 if __name__ == "__main__":
     if os.environ.get("PANEL_DATA") and not os.path.ismount(DATA):
         print("UYARI: %s bir Volume degil; her deploy'da veriler silinebilir. Railway'de bu yola Volume baglayin." % DATA, flush=True)
-    init_pw(); ensure_all()
+init_pw()
+auth.execute("UPDATE ses SET exp=MIN(exp, ?)", (int(time.time()) + 24 * 3600,))
+ensure_all()
     try: backup_db()
     except Exception as e: print("Ilk yedekleme hatasi:", e, flush=True)
     threading.Thread(target=hourly, daemon=True).start()
