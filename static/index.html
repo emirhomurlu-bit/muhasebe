@@ -142,7 +142,9 @@ const cp=n=>new Intl.NumberFormat("tr-TR",{notation:"compact",maximumFractionDig
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const T=new Date().toLocaleDateString("sv");
 let R=[],ym=T.slice(0,7),flt="all",q="",ed=null,dl=null,cl=0;
-let TK="",RU=[],REV=0,SN={},dirty=false,pushing=false,pendingKey="",conflictBlocked=false;try{TK=localStorage.getItem("muh_tk")||""}catch(e){}
+let TK="",RU=[],REV=0,SN={},dirty=false,pushing=false,pendingKey="",conflictBlocked=false;
+try{TK=localStorage.getItem("muh_tk")||""}catch(e){}
+
 function persistPending(){
 try{
 if(!pendingKey)return;
@@ -157,19 +159,6 @@ delete:del,
 base_rev:REV,
 conflict:conflictBlocked
 }));
-}else{
-localStorage.removeItem(pendingKey);
-}
-}catch(e){}
-}
-try{
-if(!pendingKey)return;
-const cur={};
-R.forEach(r=>cur[r.id]=JSON.stringify(r));
-const up=R.filter(r=>SN[r.id]!==cur[r.id]);
-const del=Object.keys(SN).filter(i=>!(i in cur));
-if(up.length||del.length){
-localStorage.setItem(pendingKey,JSON.stringify({upsert:up,delete:del}));
 }else{
 localStorage.removeItem(pendingKey);
 }
