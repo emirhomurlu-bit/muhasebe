@@ -162,9 +162,9 @@ class H(BaseHTTPRequestHandler):
                                 "%d.%m.%Y %H:%M",
                                 time.localtime(os.path.getmtime(path))
                             )
-                        })
-            return self.out(200, {"backups": files})            
-            if self.u["role"] != "admin": return self.out(403, {"error": "yetki"})
+                        })        if p == "/api/backup" and m == "GET":
+            if self.u["role"] != "admin":
+                return self.out(403, {"error": "yetki"})
             data = backup_archive()
             filename = "muhasebe-yedek-%s.zip" % time.strftime("%Y-%m-%d")
             return self.out(200, raw=data, ct="application/zip",
