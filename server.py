@@ -334,30 +334,82 @@ def backup_archive():
 
 def validate_backup(data):
     with zipfile.ZipFile(io.BytesIO(data), "r") as z:
+        file_list = z.namelist()
+        names = set(file_list)
+
+        if len(file_list) != len(names):
+            raise ValueError("Yedekte tekrar eden dosya var")
+
         if z.testzip() is not None:
             raise ValueError("Yedek dosyası bozuk")
 
-        names = set(z.namelist())
+        if "auth.sql" not in names:
+            raise ValueError("Kullanıcı yedeği eksik")
 
-        if "auth.sql" not in names or "panel.sql" not in names:
-            raise ValueError("Yedek içeriği eksik")
+        if "panel.sql" not in names:
+            raise ValueError("Ana işletme yedeği eksik")
 
-        allowed = {
-            n for n in names
-            if n == "auth.sql"
-            or n == "panel.sql"
-            or re.fullmatch(r"isletme-\d+\.sql", n)
-        }
+        auth_db = sqlite3.connect(":memory:")
 
-        if names != allowed:
-            raise ValueError("Yedekte tanınmayan dosya var")
+        try:
+            auth_db.executescript(z.read("auth.sql").decode("utf-8"))
 
-        for name in allowed:
-            con = sqlite3.connect(":memory:")
-            try:
-                con.executescript(z.read(name).decode("utf-8"))
-            finally:
-                con.close()
+            tables = {
+                r[0] for r in auth_db.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                )
+            }
+
+            if not {"usr", "ses"}.issubset(tables):
+                raise ValueError("Kullanıcı veritabanı eksik")
+
+            owners = auth_db.execute(
+                "SELECT DISTINCT owner FROM usr"
+            ).fetchall()
+
+            expected = {"auth.sql"}
+
+            for (owner,) in owners:
+                if owner is None or int(owner) < 1:
+                    raise ValueError("İşletme numarası geçersiz")
+
+                expected.add(
+                    "panel.sql" if int(owner) == 1
+                    else "isletme-%s.sql" % int(owner)
+                )
+
+            if names != expected:
+                raise ValueError("İşletme yedekleri eksik veya fazla")
+
+            for name in expected - {"auth.sql"}:
+                con = sqlite3.connect(":memory:")
+
+                try:
+                    con.executescript(z.read(name).decode("utf-8"))
+
+                    result = con.execute(
+                        "PRAGMA integrity_check"
+                    ).fetchone()
+
+                    if not result or result[0] != "ok":
+                        raise ValueError("Veritabanı bütünlük hatası")
+
+                    db_tables = {
+                        r[0] for r in con.execute(
+                            "SELECT name FROM sqlite_master WHERE type='table'"
+                        )
+                    }
+
+                    required = {"rec", "rule", "gen", "kv", "party"}
+
+                    if not required.issubset(db_tables):
+                        raise ValueError("İşletme veritabanı eksik")
+
+                finally:
+                    con.close()
+
+        finally:
+            auth_db.close()
 
     return True
 def backup_before_restore():
