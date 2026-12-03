@@ -435,25 +435,57 @@ def backup_before_restore():
     os.replace(tmp, path)
     return name
 def prepare_restore(data):
+    folder = os.path.join(
+        DATA, "restore-" + secrets.token_hex(8)
+    )
+    os.makedirs(folder, exist_ok=False)
     prepared = {}
 
-    with zipfile.ZipFile(io.BytesIO(data), "r") as z:
-        for name in z.namelist():
-            if name == "auth.sql":
-                db_name = "auth.db"
-            elif name == "panel.sql":
-                db_name = "panel.db"
-            else:
-                owner = re.fullmatch(r"isletme-(\d+)\.sql", name)
-                if not owner:
-                    raise ValueError("Gecersiz yedek dosyasi")
-                db_name = "t%s.db" % owner.group(1)
+    try:
+        with zipfile.ZipFile(io.BytesIO(data), "r") as z:
+            for name in z.namelist():
+                if name == "auth.sql":
+                    db_name = "auth.db"
+                elif name == "panel.sql":
+                    db_name = "panel.db"
+                else:
+                    owner = re.fullmatch(r"isletme-(\d+)\.sql", name)
+                    if not owner:
+                        raise ValueError("Gecersiz yedek dosyasi")
+                    db_name = "t%s.db" % owner.group(1)
 
-            con = sqlite3.connect(":memory:")
-            con.executescript(z.read(name).decode("utf-8"))
-            prepared[db_name] = con
+                source = sqlite3.connect(":memory:")
+                try:
+                    source.executescript(
+                        z.read(name).decode("utf-8")
+                    )
 
-    return prepared
+                    check = source.execute(
+                        "PRAGMA integrity_check"
+                    ).fetchone()
+
+                    if not check or check[0] != "ok":
+                        raise ValueError("Veritabani bozuk")
+
+                    path = os.path.join(folder, db_name)
+                    target = sqlite3.connect(path)
+
+                    try:
+                        source.backup(target)
+                    finally:
+                        target.close()
+
+                    prepared[db_name] = path
+                finally:
+                    source.close()
+
+        return folder, prepared
+
+    except Exception:
+        for name in os.listdir(folder):
+            os.remove(os.path.join(folder, name))
+        os.rmdir(folder)
+        raise
 def backup_db():
     """Günlük yedek arşivini Volume içindeki backups klasörüne kaydeder; son 14 yedeği tutar."""
     folder = os.path.join(DATA, "backups")
