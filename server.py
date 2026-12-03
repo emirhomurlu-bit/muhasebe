@@ -151,7 +151,11 @@ def token(self):
                     db.execute("INSERT INTO sess VALUES(?,?)", (tok, int(now) + 30 * 86400))
                     db.execute("DELETE FROM sess WHERE exp<?", (now,))
                 with L: fails.pop(ip, None)
-                return self.out(200, {"token": tok})
+                return self.out(
+    200,
+    {"ok": True},
+    cookie="muh_tk=%s; Max-Age=2592000; Path=/; HttpOnly; Secure; SameSite=Lax" % tok
+)
             with L:
                 fails[ip] = F + [now]
                 for k in [k for k, v in fails.items() if not v or now - v[-1] >= 600]: fails.pop(k, None)
