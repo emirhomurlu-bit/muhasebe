@@ -380,7 +380,7 @@ def backup_archive():
         auth_target = sqlite3.connect(":memory:")
         try:
             auth.backup(auth_target)
-            sql_dump = "\\n".join(target.iterdump())
+            sql_dump = "\n".join(auth_target.iterdump())
             archive.writestr("auth.sql", sql_dump)
         finally:
             auth_target.close()
