@@ -142,7 +142,8 @@ class H(BaseHTTPRequestHandler):
                 return self.out(200, {"rev": bump()})
         self.out(404, {"error": "yok"})
     def static(self, p):
-        root = os.path.realpath(os.path.join(BASE, "static"))
+        root= os.path.realpath(os.path.join(BASE, "static"))
+        print("STATIC DOSYALARI:", os.listdir(root), flush=True)
         f = os.path.realpath(os.path.join(root, "index.html" if p == "/" else p.lstrip("/")))
         if not f.startswith(root + os.sep) or not os.path.isfile(f): return self.out(404, {"error": "yok"})
         ct = mimetypes.guess_type(f)[0] or "application/octet-stream"
