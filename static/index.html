@@ -225,8 +225,23 @@ r.onload=()=>{if(r.result.includes("\uFFFD")){const r2=new FileReader();r2.onloa
 $("#bb").onchange=e=>{const i=e.target.dataset.i;if(i==null)return;if(e.target.type=="checkbox")PV[i].on=e.target.checked;else PV[i].c=e.target.value;brender()};
 $("#bm").onclick=()=>{const a=PV.filter(r=>r.on);if(!a.length)return;a.forEach((r,i)=>R.push({id:"b"+Date.now().toString(36)+i,t:r.t,d:r.d,p:"",n:r.n,c:r.c,a:r.a,k:r.k,no:"",s:"o"}));ym=a.map(r=>r.d).sort().pop().slice(0,7);PV=[];$("#bt").value="";save();brender();$("#bs").textContent=a.length+" hareket eklendi";render()};
 const ss=ok=>{$("#sy").textContent=ok?"● Senkron":"● Bağlantı yok";$("#sy").className=ok?"gi":"ng"};
-async function api(m,u,b){const r=await fetch(u,{method:m,headers:{"Content-Type":"application/json",Authorization:"Bearer "+TK},body:b?JSON.stringify(b):undefined});
-if(r.status==401){TK="";showLogin();throw 401}if(!r.ok)throw r.status;return r.json()}
+
+async function api(m,u,b){
+    const r=await fetch(u,{
+        method:m,
+        credentials:"same-origin",
+        headers:{"Content-Type":"application/json"},
+        body:b?JSON.stringify(b):undefined
+    });
+    if(r.status==401){
+        TK="";
+        showLogin();
+        throw 401;
+    }
+    if(!r.ok)throw r.status;
+    return r.json();
+}
+
 function showLogin(){$("#lg").hidden=false;$("#lp").focus()}
 async function load(){const j=await api("GET","/api/state");R=j.records;RU=j.rules;REV=j.rev;SN={};R.forEach(r=>SN[r.id]=JSON.stringify(r));dirty=false;render();rrender();ss(true)}
 async function push(){if(pushing||!dirty)return;pushing=true;try{const cur={};R.forEach(r=>cur[r.id]=JSON.stringify(r));
