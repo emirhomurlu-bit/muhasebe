@@ -240,6 +240,51 @@ class H(BaseHTTPRequestHandler):
                 body = self.body()
                 name = body.get("name", "")
 
+                if body.get("confirm") is not True:
+                    return self.out(400, {
+                        "error": "Geri yukleme onayi gerekli"
+                    })
+
+                if not isinstance(name, str) or not re.fullmatch(
+                    r"backup-\d{4}-\d{2}-\d{2}\.zip", name
+                ):
+                    return self.out(400, {
+                        "error": "Gecersiz yedek adi"
+                    })
+
+                folder = os.path.join(DATA, "backups")
+                path = os.path.join(folder, name)
+
+                if not os.path.isfile(path):
+                    return self.out(404, {
+                        "error": "Yedek bulunamadi"
+                    })
+
+                with open(path, "rb") as f:
+                    data = f.read()
+
+                validate_backup(data)
+                safety_name = backup_before_restore()
+                apply_restore(data)
+
+                return self.out(200, {
+                    "ok": True,
+                    "safety_backup": safety_name,
+                    "message": "Geri yukleme tamamlandi. Yeniden giris yapin."
+                })
+
+            except Exception as e:
+                print("Geri yukleme hatasi:", e, flush=True)
+                return self.out(400, {
+                    "error": "Geri yukleme tamamlanamadi"
+                })
+            if self.u["role"] != "admin":
+                return self.out(403, {"error": "yetki"})
+
+            try:
+                body = self.body()
+                name = body.get("name", "")
+
                 if not re.fullmatch(r"backup-\d{4}-\d{2}-\d{2}\.zip", name):
                     return self.out(400, {"error": "Gecersiz yedek adi"})
 
