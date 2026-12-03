@@ -165,6 +165,9 @@ class H(BaseHTTPRequestHandler):
                 return self.out(200, {"rev": rev(), "records": R, "rules": U})
         if p == "/api/sync" and m == "POST":
             b = self.body(); up = [clean(r) for r in b.get("upsert", [])]; de = [str(i)[:40] for i in b.get("delete", [])]
+                        # Personel kayit silemesin.
+            if self.u["role"] == "staff" and de:
+                return self.out(403, {"error": "yetki"})
             with L:
                 db.execute("BEGIN")
                 try:
