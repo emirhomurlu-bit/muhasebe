@@ -150,6 +150,24 @@ const cur={};
 R.forEach(r=>cur[r.id]=JSON.stringify(r));
 const up=R.filter(r=>SN[r.id]!==cur[r.id]);
 const del=Object.keys(SN).filter(i=>!(i in cur));
+if(up.length||del.length||conflictBlocked){
+localStorage.setItem(pendingKey,JSON.stringify({
+upsert:up,
+delete:del,
+base_rev:REV,
+conflict:conflictBlocked
+}));
+}else{
+localStorage.removeItem(pendingKey);
+}
+}catch(e){}
+}
+try{
+if(!pendingKey)return;
+const cur={};
+R.forEach(r=>cur[r.id]=JSON.stringify(r));
+const up=R.filter(r=>SN[r.id]!==cur[r.id]);
+const del=Object.keys(SN).filter(i=>!(i in cur));
 if(up.length||del.length){
 localStorage.setItem(pendingKey,JSON.stringify({upsert:up,delete:del}));
 }else{
@@ -252,9 +270,14 @@ pendingKey="muh_pending_"+me.id;
 const j=await api("GET","/api/state");
 R=j.records;RU=j.rules;REV=j.rev;SN={};
 R.forEach(r=>SN[r.id]=JSON.stringify(r));
+
 let pending=null;
 try{pending=JSON.parse(localStorage.getItem(pendingKey)||"null")}catch(e){}
+
+conflictBlocked=!!(pending&&pending.conflict);
+
 if(pending){
+if(Number.isInteger(pending.base_rev))REV=pending.base_rev;
 const deleted=new Set(pending.delete||[]);
 R=R.filter(r=>!deleted.has(r.id));
 (pending.upsert||[]).forEach(r=>{
@@ -262,23 +285,83 @@ const i=R.findIndex(x=>x.id===r.id);
 if(i>=0)R[i]=r;else R.push(r);
 });
 }
+
 dirty=!!pending;
 persistPending();
-render();rrender();ss(true);
+render();rrender();
+
+if(conflictBlocked){
+$("#sy").textContent="● Veri çakışması";
+$("#sy").className="ng";
+}else{
+ss(true);
 if(dirty)push();
 }
+}
+
 async function push(){
-if(pushing||!dirty)return;
+if(pushing||!dirty||conflictBlocked)return;
 pushing=true;
 let again=false;
+
 try{
 const cur={};
 R.forEach(r=>cur[r.id]=JSON.stringify(r));
 const up=R.filter(r=>SN[r.id]!==cur[r.id]);
 const del=Object.keys(SN).filter(i=>!(i in cur));
 dirty=false;
+
 if(up.length||del.length){
-const j=await api("POST","/api/sync",{upsert:up,delete:del});
+const j=await api("POST","/api/sync",{
+upsert:up,
+delete:del,
+base_rev:REV
+});
+REV=j.rev;
+}
+
+SN=cur;
+persistPending();
+
+const latest={};
+R.forEach(r=>latest[r.id]=JSON.stringify(r));
+dirty=R.some(r=>SN[r.id]!==latest[r.id])||
+Object.keys(SN).some(i=>!(i in latest));
+again=dirty;
+ss(!dirty);
+
+}catch(e){
+dirty=true;
+if(e===409){
+conflictBlocked=true;
+persistPending();
+$("#sy").textContent="● Veri çakışması";
+$("#sy").className="ng";
+}else{
+persistPending();
+ss(false);
+}
+}
+
+pushing=false;
+if(again&&!conflictBlocked)push();
+}
+
+async function poll(){
+try{
+const j=await api("GET","/api/rev");
+if(j.rev!=REV&&!dirty){
+await load();
+}else if(j.rev!=REV&&dirty){
+conflictBlocked=true;
+persistPending();
+$("#sy").textContent="● Veri çakışması";
+$("#sy").className="ng";
+}else if(!conflictBlocked){
+ss(true);
+}
+}catch(e){ss(false)}
+}
 REV=j.rev;
 }
 SN=cur;
