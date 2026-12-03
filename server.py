@@ -203,11 +203,37 @@ class H(BaseHTTPRequestHandler):
         if ct.startswith("text/") or ct.endswith("json"): ct += "; charset=utf-8"
         self.out(200, raw=open(f, "rb").read(), ct=ct)
 
+def backup_db():
+    folder = os.path.join(DATA, "backups")
+    os.makedirs(folder, exist_ok=True)
+
+    name = "backup-" + time.strftime("%Y-%m-%d") + ".sqlite3"
+    path = os.path.join(folder, name)
+
+    with L:
+        target = sqlite3.connect(path)
+        try:
+            db.backup(target)
+        finally:
+            target.close()
+
+    backups = sorted(
+        f for f in os.listdir(folder)
+        if f.startswith("backup-") and f.endswith(".sqlite3")
+    )
+
+    for old in backups[:-14]:
+        os.remove(os.path.join(folder, old))
+
+
 def hourly():
     while True:
         time.sleep(3600)
-        try: ensure()
-        except Exception: pass
+        try:
+            ensure()
+            backup_db()
+        except Exception as e:
+            print("Yedekleme hatasi:", e, flush=True)
 
 if __name__ == "__main__":
     if os.environ.get("PANEL_DATA") and not os.path.ismount(DATA):
