@@ -142,7 +142,7 @@ const cp=n=>new Intl.NumberFormat("tr-TR",{notation:"compact",maximumFractionDig
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const T=new Date().toLocaleDateString("sv");
 let R=[],ym=T.slice(0,7),flt="all",q="",ed=null,dl=null,cl=0;
-let TK="",RU=[],REV=0,SN={},dirty=false,pushing=false;try{TK=localStorage.getItem("muh_tk")||""}catch(e){}
+let TK="",RU=[],REV=0,SN={},dirty=false,pushing=false,pendingKey="";try{TK=localStorage.getItem("muh_tk")||""}catch(e){}
 const save=()=>{dirty=true;push()};
 const sum=(a,f)=>a.reduce((s,r)=>s+f(r),0),tot=r=>r.a*(1+r.k/100);
 const sm=(m,n)=>{const[y,o]=m.split("-").map(Number),d=new Date(y,o-1+n,1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")};
