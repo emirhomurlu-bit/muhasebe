@@ -299,7 +299,34 @@ def backup_archive():
                 target.close()
     return mem.getvalue()
 
+def validate_backup(data):
+    with zipfile.ZipFile(io.BytesIO(data), "r") as z:
+        if z.testzip() is not None:
+            raise ValueError("Yedek dosyası bozuk")
 
+        names = set(z.namelist())
+
+        if "auth.sql" not in names or "panel.sql" not in names:
+            raise ValueError("Yedek içeriği eksik")
+
+        allowed = {
+            n for n in names
+            if n == "auth.sql"
+            or n == "panel.sql"
+            or re.fullmatch(r"isletme-\d+\.sql", n)
+        }
+
+        if names != allowed:
+            raise ValueError("Yedekte tanınmayan dosya var")
+
+        for name in allowed:
+            con = sqlite3.connect(":memory:")
+            try:
+                con.executescript(z.read(name).decode("utf-8"))
+            finally:
+                con.close()
+
+    return True
 def backup_db():
     """Günlük yedek arşivini Volume içindeki backups klasörüne kaydeder; son 14 yedeği tutar."""
     folder = os.path.join(DATA, "backups")
