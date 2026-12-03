@@ -392,7 +392,7 @@ def backup_archive():
             target = sqlite3.connect(":memory:")
             try:
                 conn.backup(target)
-                sql_dump = "\n".join(...)
+                sql_dump = "\n".join(target.iterdump())
                 name = "panel.sql" if owner == 1 else "isletme-%s.sql" % owner
                 archive.writestr(name, sql_dump)
             finally:
