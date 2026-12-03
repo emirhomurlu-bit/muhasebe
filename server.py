@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Muhasebe Paneli sunucusu: yalnizca Python 3 gerektirir (ek paket yok). Calistir: python3 server.py"""
-import os, json, time, re, math, sqlite3, hashlib, hmac, secrets, calendar, threading, mimetypes, io, zipfile
+import os, json, time, re, math, sqlite3, hashlib, hmac, secrets, calendar, threading, mimetypes, io, zipfile, shutil
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse
 
