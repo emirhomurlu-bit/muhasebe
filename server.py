@@ -142,22 +142,37 @@ class H(BaseHTTPRequestHandler):
         return self.client_address[0]
     def authed(self):
         with L:
-            r = auth.execute("SELECT u.id,u.name,u.role,u.owner FROM ses s JOIN usr u ON u.id=s.uid WHERE s.tok=? AND s.exp>?", (self.token(), time.time())).fetchone()
-        if not r: return False
-        self.u = {"id": r[0], "name": r[1], "role": r[2], "owner": r[3]}; TL.c = tdb(r[3]); return     
-        def handle_any(self, m):
-            p = urlparse(self.path).path
-            try:
-                if p.startswith("/api/"):
-                    with L:
-                        return self.api(m, p)
-                if m == "GET":
-                    return self.static(p)
-                self.out(405, {"error": "method"})
-            except (ValueError, KeyError, TypeError):
-                self.out(400, {"error": "bad request"})
-            except Exception:
-                self.out(500, {"error": "server"})
+            r = auth.execute(
+                "SELECT u.id,u.name,u.role,u.owner FROM ses s "
+                "JOIN usr u ON u.id=s.uid WHERE s.tok=? AND s.exp>?",
+                (self.token(), time.time())
+            ).fetchone()
+
+        if not r:
+            return False
+
+        self.u = {
+            "id": r[0],
+            "name": r[1],
+            "role": r[2],
+            "owner": r[3]
+        }
+        TL.c = tdb(r[3])
+        return True
+
+    def handle_any(self, m):
+        p = urlparse(self.path).path
+        try:
+            if p.startswith("/api/"):
+                with L:
+                    return self.api(m, p)
+            if m == "GET":
+                return self.static(p)
+            self.out(405, {"error": "method"})
+        except (ValueError, KeyError, TypeError):
+            self.out(400, {"error": "bad request"})
+        except Exception:
+            self.out(500, {"error": "server"})
     def do_GET(self): self.handle_any("GET")
     def do_POST(self): self.handle_any("POST")
     def do_DELETE(self): self.handle_any("DELETE")
