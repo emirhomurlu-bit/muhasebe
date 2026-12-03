@@ -162,7 +162,13 @@ def token(self):
         if not self.authed(): return self.out(401, {"error": "auth"})
         if p == "/api/logout" and m == "POST":
             with L:
-    db.execute("DELETE FROM sess WHERE tok=?", (self.token(),))
+                db.execute("DELETE FROM sess WHERE tok=?", (self.token(),))
+
+            return self.out(
+                200,
+                {},
+                cookie="muh_tk=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax"
+            )
 
 return self.out(
     200,
