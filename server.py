@@ -562,7 +562,6 @@ def is_database_file(name):
         name
     ))
 
-
 def recover_interrupted_restore():
     marker = os.path.join(DATA, "restore-state.json")
     if not os.path.isfile(marker):
@@ -585,6 +584,15 @@ def recover_interrupted_restore():
     rollback = os.path.join(DATA, rollback_name)
     stage = os.path.join(DATA, stage_name)
 
+    if not os.path.isdir(rollback):
+        raise RuntimeError("Eski veritabani yedegi bulunamadi")
+
+    old_files = os.listdir(rollback)
+    if not {"auth.db", "panel.db"}.issubset(old_files):
+        raise RuntimeError("Eski veritabanlari eksik")
+    if any(not is_database_file(n) for n in old_files):
+        raise RuntimeError("Gecersiz kurtarma dosyasi")
+
     close_databases()
 
     if phase == "installing":
@@ -592,19 +600,16 @@ def recover_interrupted_restore():
             if is_database_file(name):
                 os.remove(os.path.join(DATA, name))
 
-    if os.path.isdir(rollback):
-        for name in os.listdir(rollback):
-            os.replace(
-                os.path.join(rollback, name),
-                os.path.join(DATA, name)
-            )
+    for name in os.listdir(rollback):
+        os.replace(
+            os.path.join(rollback, name),
+            os.path.join(DATA, name)
+        )
 
     reopen_databases()
     shutil.rmtree(stage, ignore_errors=True)
     shutil.rmtree(rollback, ignore_errors=True)
     os.remove(marker)
-
-
 def apply_restore(data):
     stage, prepared = prepare_restore(data)
 
