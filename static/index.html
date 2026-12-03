@@ -246,7 +246,27 @@ const ss=ok=>{$("#sy").textContent=ok?"● Senkron":"● Bağlantı yok";$("#sy"
 async function api(m,u,b){const r=await fetch(u,{method:m,headers:{"Content-Type":"application/json",Authorization:"Bearer "+TK},body:b?JSON.stringify(b):undefined});
 if(r.status==401){TK="";showLogin();throw 401}if(!r.ok)throw r.status;return r.json()}
 function showLogin(){$("#lg").hidden=false;$("#lp").focus()}
-async function load(){const j=await api("GET","/api/state");R=j.records;RU=j.rules;REV=j.rev;SN={};R.forEach(r=>SN[r.id]=JSON.stringify(r));dirty=false;render();rrender();ss(true)}
+async function load(){
+const me=await api("GET","/api/me");
+pendingKey="muh_pending_"+me.id;
+const j=await api("GET","/api/state");
+R=j.records;RU=j.rules;REV=j.rev;SN={};
+R.forEach(r=>SN[r.id]=JSON.stringify(r));
+let pending=null;
+try{pending=JSON.parse(localStorage.getItem(pendingKey)||"null")}catch(e){}
+if(pending){
+const deleted=new Set(pending.delete||[]);
+R=R.filter(r=>!deleted.has(r.id));
+(pending.upsert||[]).forEach(r=>{
+const i=R.findIndex(x=>x.id===r.id);
+if(i>=0)R[i]=r;else R.push(r);
+});
+}
+dirty=!!pending;
+persistPending();
+render();rrender();ss(true);
+if(dirty)push();
+}
 async function push(){if(pushing||!dirty)return;pushing=true;try{const cur={};R.forEach(r=>cur[r.id]=JSON.stringify(r));
 const up=R.filter(r=>SN[r.id]!==cur[r.id]),del=Object.keys(SN).filter(i=>!(i in cur));dirty=false;
 if(up.length||del.length){const j=await api("POST","/api/sync",{upsert:up,delete:del});REV=j.rev}SN=cur;ss(true)}catch(e){dirty=true;ss(false)}pushing=false}
