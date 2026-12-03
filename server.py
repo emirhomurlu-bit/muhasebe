@@ -351,14 +351,15 @@ class H(BaseHTTPRequestHandler):
         os.remove(os.path.join(folder, old))
 
 
-    def hourly():
-        while True:
-            time.sleep(3600)
-            try:
-                ensure()
-                backup_db()
-            except Exception as e:
-                print("Yedekleme hatasi:", e, flush=True)
+def hourly():
+    while True:
+        time.sleep(3600)
+        try:
+            ensure()
+            backup_db()
+        except Exception as e:
+            print("Yedekleme hatasi:", e, flush=True)
+
 
 if __name__ == "__main__":
     if os.environ.get("PANEL_DATA") and not os.path.ismount(DATA):
