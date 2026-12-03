@@ -205,65 +205,6 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 print("Geri yukleme hazirlik hatasi:", e, flush=True)
                 return self.out(400, {"error": "Yedek hazirlanamadi"})
-        if p == "/api/restore" and m == "POST":
-    if self.u["role"] != "admin":
-        return self.out(403, {"error": "yetki"})
-
-    try:
-        body = self.body()
-        name = body.get("name", "")
-
-        if not re.fullmatch(r"backup-\d{4}-\d{2}-\d{2}\.zip", name):
-            return self.out(400, {"error": "Gecersiz yedek adi"})
-
-        folder = os.path.join(DATA, "backups")
-        path = os.path.join(folder, name)
-
-        if not os.path.isfile(path):
-            return self.out(404, {"error": "Yedek bulunamadi"})
-
-        with open(path, "rb") as f:
-            data = f.read()
-
-        validate_backup(data)
-
-        safety_name = backup_before_restore()
-
-        return self.out(200, {
-            "ok": True,
-            "safety_backup": safety_name,
-            "message": "Yedek kontrol edildi, guvenlik yedegi alindi"
-        })
-
-    except Exception as e:
-        print("Geri yukleme hazirlik hatasi:", e, flush=True)
-        return self.out(400, {"error": "Yedek hazirlanamadi"})    
-            if self.u["role"] != "admin":
-                return self.out(403, {"error": "yetki"})
-            folder = os.path.join(DATA, "backups")            
-            os.makedirs(folder, exist_ok=True)
-            files = []
-            for name in sorted(os.listdir(folder), reverse=True):
-                if name.startswith("backup-") and name.endswith(".zip"):
-                    path = os.path.join(folder, name)
-                    if os.path.isfile(path):
-                        files.append({
-                            "name": name,
-                            "size": os.path.getsize(path),
-                            "date": time.strftime(
-                                "%d.%m.%Y %H:%M",
-                                time.localtime(os.path.getmtime(path))
-                            )
-                        })
-            return self.out(200, {"backups": files})
-
-        if p == "/api/backup" and m == "GET":
-            if self.u["role"] != "admin":
-                return self.out(403, {"error": "yetki"})
-            data = backup_archive()
-            filename = "muhasebe-yedek-%s.zip" % time.strftime("%Y-%m-%d")
-            return self.out(200, raw=data, ct="application/zip",
-                            extra_headers={"Content-Disposition": 'attachment; filename="%s"' % filename})
         if p == "/api/logout" and m == "POST":
             with L: auth.execute("DELETE FROM ses WHERE tok=?", (self.token(),))
             return self.out(200, {})
