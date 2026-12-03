@@ -259,7 +259,14 @@ $("#lf").onsubmit=async e=>{e.preventDefault();try{const r=await fetch("/api/log
 await r.json();
 TK="cookie";
 catch(x){$("#le").textContent=x==429?"Çok fazla deneme. Birkaç dakika bekle.":"Şifre yanlış veya sunucuya ulaşılamıyor."}};
-$("#lo").onclick=async()=>{try{await api("POST","/api/logout")}catch(e){}TK="";try{localStorage.removeItem("muh_tk")}catch(e){}R=[];SN={};render();showLogin()};
+$("#lo").onclick=async()=>{
+    try{await api("POST","/api/logout")}catch(e){}
+    TK="";
+    R=[];
+    SN={};
+    render();
+    showLogin();
+};
 const RF=$("#rf");
 function rcat(){RF.c.innerHTML=CT[RF.t.value].map(c=>`<option>${c}</option>`).join("")}
 function rrender(){$("#rl").innerHTML=RU.length?RU.map(u=>`<div class="ln"><span>${esc(u.n||"-")} · ${u.t=="g"?"gelir":"gider"} · her ayın ${u.day}. günü · ${esc(u.from)} başlangıç</span><b>${fm(u.a)} <button class="ic" data-r="${u.id}">Sil</button></b></div>`).join(""):'<p class="mu">Henüz tekrarlayan işlem yok.</p>'}
