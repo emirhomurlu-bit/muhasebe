@@ -162,7 +162,26 @@ class H(BaseHTTPRequestHandler):
                                 "%d.%m.%Y %H:%M",
                                 time.localtime(os.path.getmtime(path))
                             )
-                        })        if p == "/api/backup" and m == "GET":
+        if p == "/api/backups" and m == "GET":
+            if self.u["role"] != "admin":
+                return self.out(403, {"error": "yetki"})
+            folder = os.path.join(DATA, "backups")
+            os.makedirs(folder, exist_ok=True)
+            files = []
+            for name in sorted(os.listdir(folder), reverse=True):
+                if name.startswith("backup-") and name.endswith(".zip"):
+                    path = os.path.join(folder, name)
+                    if os.path.isfile(path):
+                        files.append({
+                            "name": name,
+                            "size": os.path.getsize(path),
+                            "date": time.strftime(
+                                "%d.%m.%Y %H:%M",
+                                time.localtime(os.path.getmtime(path))
+                            )
+                        })
+            return self.out(200, {"backups": files})
+
         if p == "/api/backup" and m == "GET":
             if self.u["role"] != "admin":
                 return self.out(403, {"error": "yetki"})
