@@ -360,6 +360,7 @@ ss(true);
 }catch(e){
 ss(false);
 }
+}
 $("#lf").onsubmit=async e=>{e.preventDefault();try{const r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({user:$("#lu").value,password:$("#lp").value})});
 if(!r.ok)throw r.status;TK=(await r.json()).token;try{localStorage.setItem("muh_tk",TK)}catch(x){}$("#lp").value="";$("#le").textContent="";$("#lg").hidden=true;await load()}
 catch(x){$("#le").textContent=x==429?"Çok fazla deneme. Birkaç dakika bekle.":"Şifre yanlış veya sunucuya ulaşılamıyor."}};
