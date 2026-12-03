@@ -351,7 +351,7 @@ class H(BaseHTTPRequestHandler):
         os.remove(os.path.join(folder, old))
 
 
-def hourly():
+    def hourly():
     while True:
         time.sleep(3600)
         try:
