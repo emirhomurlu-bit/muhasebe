@@ -256,7 +256,8 @@ if(up.length||del.length){
 }SN=cur;ss(true)}catch(e){dirty=true;ss(false)}pushing=false}
 async function poll(){try{const j=await api("GET","/api/rev");if(j.rev!=REV&&!dirty)await load();else ss(true)}catch(e){ss(false)}}
 $("#lf").onsubmit=async e=>{e.preventDefault();try{const r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("#lp").value})});
-if(!r.ok)throw r.status;TK=(await r.json()).token;try{localStorage.setItem("muh_tk",TK)}catch(x){}$("#lp").value="";$("#le").textContent="";$("#lg").hidden=true;await load()}
+await r.json();
+TK="cookie";
 catch(x){$("#le").textContent=x==429?"Çok fazla deneme. Birkaç dakika bekle.":"Şifre yanlış veya sunucuya ulaşılamıyor."}};
 $("#lo").onclick=async()=>{try{await api("POST","/api/logout")}catch(e){}TK="";try{localStorage.removeItem("muh_tk")}catch(e){}R=[];SN={};render();showLogin()};
 const RF=$("#rf");
