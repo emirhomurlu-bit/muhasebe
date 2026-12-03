@@ -58,7 +58,7 @@ def init_pw():
 
 DR = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 def clean(r):
-    a = float(r["a"]); k = float(r.get("k", 0)); s = lambda v, n=200: str(v or "")[:n]
+    a = money(r["a"]); k = float(r.get("k", 0)); s = lambda v, n=200: str(v or "")[:n]
     if not (a > 0 and math.isfinite(a)) or r["t"] not in ("g", "e") or not DR.match(str(r["d"])): raise ValueError
     time.strptime(r["d"], "%Y-%m-%d")
     o = {"id": s(r["id"], 40), "t": r["t"], "d": r["d"], "p": s(r.get("p")), "n": s(r.get("n")), "c": s(r.get("c"), 60),
