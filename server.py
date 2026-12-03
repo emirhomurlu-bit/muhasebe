@@ -4,6 +4,7 @@ import os, json, time, re, math, sqlite3, hashlib, hmac, secrets, calendar, thre
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from http.cookies import SimpleCookie
 
 def money(value):
     """Finansal tutarı iki ondalık basamağa güvenli yuvarlar."""
@@ -98,7 +99,13 @@ class H(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length") or 0)
         if n > 8_000_000: raise ValueError
         return json.loads(self.rfile.read(n) or b"{}")
-    def token(self): return (self.headers.get("Authorization") or "")[7:]
+    
+def token(self):
+    cookie = SimpleCookie()
+    cookie.load(self.headers.get("Cookie", ""))
+    item = cookie.get("muh_tk")
+    return item.value if item else ""
+
     def cip(self):
         """Railway gibi proxy arkasinda gercek istemci IP'si: X-Forwarded-For'un son kaydi (guvenilir proxy ekler)."""
         if TRUST_PROXY:
