@@ -211,7 +211,7 @@ class H(BaseHTTPRequestHandler):
             os.makedirs(folder, exist_ok=True)
             files = []
             for name in sorted(os.listdir(folder), reverse=True):
-                if name.startswith("backup-") and name.endswith(".zip"):
+                if re.fullmatch(r"backup-\d{4}-\d{2}-\d{2}\.zip", name):
                     path = os.path.join(folder, name)
                     if os.path.isfile(path):
                         files.append({
